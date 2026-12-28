@@ -311,14 +311,17 @@ def convert_to_display(df: pd.DataFrame, display: str, current_rate: float) -> t
     Returns the converted copy and the number of rows that could not be converted (no rate available).
     """
     out = df.copy()
-    rate = out["fx_rate"].where(out["fx_rate"] > 0, current_rate)
+    stored = pd.to_numeric(out["fx_rate"], errors="coerce").astype(float)
+    rate = stored.where(stored > 0, current_rate)
     rate = rate.where(rate > 0)
+    safe_rate = rate.fillna(1.0)
+    amount = out["amount"].astype(float)
     if display == "PHP":
         mask = (out["currency"] == "USD") & rate.notna()
-        out.loc[mask, "amount"] = out.loc[mask, "amount"] * rate[mask]
+        out["amount"] = np.where(mask, amount * safe_rate, amount)
     else:
         mask = (out["currency"] == "PHP") & rate.notna()
-        out.loc[mask, "amount"] = out.loc[mask, "amount"] / rate[mask]
+        out["amount"] = np.where(mask, amount / safe_rate, amount)
     unconverted = int(((out["currency"] != display) & rate.isna()).sum())
     return out, unconverted
 
